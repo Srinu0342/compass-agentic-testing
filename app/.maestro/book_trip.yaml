@@ -11,6 +11,7 @@ name: Book a trip
     visible: "Book New Trip"
     timeout: 60000
 - assertVisible: ".*Alaska, North America.*"
+- waitForAnimationToEnd
 - takeScreenshot: 01-home-before-booking
 - tapOn: "Book New Trip"
 - tapOn: "Europe"
