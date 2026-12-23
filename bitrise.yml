@@ -1,0 +1,38 @@
+format_version: "13"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: flutter
+
+meta:
+  bitrise.io:
+    stack: osx-xcode-27.2.x
+
+app:
+  envs:
+  - FLUTTER_VERSION: 3.50.1
+  - MAESTRO_VERSION: 2.14.0
+
+# No automatic triggers yet: start it by hand so free credits are not used up.
+workflows:
+  ios-end-to-end:
+    title: End-to-end on iPhone simulator
+    description: Books a trip on an iPhone simulator with Maestro and saves screenshots.
+    steps:
+    - activate-ssh-key@4:
+        run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+    - git-clone@8: {}
+    - flutter-installer@1:
+        inputs:
+        - version: $FLUTTER_VERSION
+    - script@1:
+        title: Build the app for the simulator
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            cd app
+            flutter build ios --simulator --debug --target lib/main_development.dart
+    - script@1:
+        title: Book a trip on the iPhone simulator
+        inputs:
+        - content: bash .bitrise/run-maestro-ios.sh
+    - deploy-to-bitrise-io@3: {}

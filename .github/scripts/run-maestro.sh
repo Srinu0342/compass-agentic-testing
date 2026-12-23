@@ -8,7 +8,7 @@ mkdir -p artifacts/screenshots && cd artifacts
 adb install -r "$root/app/build/app/outputs/flutter-apk/app-debug.apk"
 touch .started
 status=0
-maestro test --format junit --output report.xml --debug-output debug \
+maestro test -e APP_ID=com.example.compass_app --format junit --output report.xml --debug-output debug \
   "$root/app/.maestro/book_trip.yaml" || status=$?
 adb logcat -d > logcat.txt || true
 # Maestro may save screenshots in a hidden folder, which the upload step skips.
