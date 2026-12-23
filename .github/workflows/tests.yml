@@ -6,8 +6,8 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      run_ios:
-        description: Also run on an iPhone simulator (needs a free GitHub Mac)
+      run_android:
+        description: Also run the booking test on an Android emulator
         type: boolean
         default: false
 
@@ -42,6 +42,8 @@ jobs:
 
   android-end-to-end:
     name: End-to-end on Android emulator
+    # Manual only. The main end-to-end test runs on iPhone, on Bitrise (bitrise.yml).
+    if: ${{ inputs.run_android }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -82,37 +84,3 @@ jobs:
           name: android-screenshots
           path: artifacts
           if-no-files-found: warn
-
-  ios-end-to-end:
-    name: End-to-end on iPhone simulator
-    if: ${{ inputs.run_ios }}
-    runs-on: macos-latest
-    timeout-minutes: 40
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-      - run: flutter pub get
-      - name: Boot a simulator
-        run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
-          test -n "$UDID" && test "$UDID" != null
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID"
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-      - name: Run the local-data journey
-        run: flutter test integration_test/app_local_data_test.dart -d "$UDID"
-      - name: Take a screenshot on failure
-        if: failure()
-        run: xcrun simctl io "$UDID" screenshot failure.png || true
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: failure-screenshot
-          path: app/failure.png
-          if-no-files-found: ignore
