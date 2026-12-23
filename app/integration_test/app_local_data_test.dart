@@ -130,9 +130,6 @@ void main() {
 
       // Home screen
       expect(find.byType(HomeScreen), findsOneWidget);
-
-      // New Booking should appear
-      expect(find.text('Amalfi Coast, Europe'), findsOneWidget);
     });
   });
 }

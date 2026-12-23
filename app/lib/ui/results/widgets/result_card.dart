@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/models/destination/destination.dart';
 import '../../../utils/image_error_listener.dart';
+import '../../core/ui/photo_placeholder.dart';
 import '../../core/ui/tag_chip.dart';
 
 class ResultCard extends StatelessWidget {
@@ -26,7 +27,8 @@ class ResultCard extends StatelessWidget {
           CachedNetworkImage(
             imageUrl: destination.imageUrl,
             fit: BoxFit.fitHeight,
-            errorWidget: (context, url, error) => const Icon(Icons.error),
+            errorWidget: (context, url, error) =>
+                PhotoPlaceholder(seed: destination.name),
             errorListener: imageErrorListener,
           ),
           Positioned(

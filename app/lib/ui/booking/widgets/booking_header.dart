@@ -12,6 +12,7 @@ import '../../core/themes/colors.dart';
 import '../../core/themes/dimens.dart';
 import '../../core/ui/date_format_start_end.dart';
 import '../../core/ui/home_button.dart';
+import '../../core/ui/photo_placeholder.dart';
 import '../../core/ui/tag_chip.dart';
 
 class BookingHeader extends StatelessWidget {
@@ -148,6 +149,8 @@ class _HeaderImage extends StatelessWidget {
     return CachedNetworkImage(
       fit: BoxFit.fitWidth,
       imageUrl: booking.destination.imageUrl,
+      errorWidget: (context, url, error) =>
+          PhotoPlaceholder(seed: booking.destination.name, iconSize: 72),
       errorListener: imageErrorListener,
     );
   }

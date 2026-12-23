@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/models/activity/activity.dart';
 import '../../../utils/image_error_listener.dart';
 import '../../core/themes/dimens.dart';
+import '../../core/ui/photo_placeholder.dart';
 import '../view_models/booking_viewmodel.dart';
 import 'booking_header.dart';
 
@@ -61,6 +62,8 @@ class _Activity extends StatelessWidget {
               imageUrl: activity.imageUrl,
               height: 80,
               width: 80,
+              errorWidget: (context, url, error) =>
+                  PhotoPlaceholder(seed: activity.name, iconSize: 28),
               errorListener: imageErrorListener,
             ),
           ),
