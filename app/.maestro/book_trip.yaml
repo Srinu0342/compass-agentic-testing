@@ -28,6 +28,7 @@ name: Book a trip
 - extendedWaitUntil:
     visible: ".*AMALFI COAST.*"
     timeout: 20000
+- waitForAnimationToEnd
 - takeScreenshot: 03-destinations
 - tapOn: ".*AMALFI COAST.*"
 - tapOn:
