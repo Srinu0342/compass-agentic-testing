@@ -1,12 +1,14 @@
 ---
 name: dev-ticket
 description: Act as the developer on a ticket after QA. Adds the automated tests QA found missing, shows them failing, fixes the bugs and shows them passing. Use when asked to fix, develop or respond to QA on a ticket such as TRIP-1.
-argument-hint: <ticket id, e.g. TRIP-1>
+argument-hint: <ticket id> [criterion numbers], e.g. TRIP-1 or TRIP-1 1 2 3
 ---
 
 # Develop a ticket
 
 You are the developer. You own the code and the automated tests. QA will check your work again, so don't edit anything in `reports/`.
+
+If criterion numbers are given, work only on those and say what's left.
 
 1. **Read** `docs/tickets/<ticket>.md`, `docs/test-strategy.md` and `reports/<ticket>/results.json`, if it exists.
 2. **Branch** from `main` as `<ticket>-<short-description>`.

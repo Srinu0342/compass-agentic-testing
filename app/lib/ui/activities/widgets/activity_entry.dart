@@ -64,6 +64,7 @@ class ActivityEntry extends StatelessWidget {
             identifier: '${activity.ref}-checkbox',
             label: 'Select ${activity.name}',
             checked: selected,
+            enabled: true,
             child: CustomCheckbox(
               key: ValueKey('${activity.ref}-checkbox'),
               value: selected,

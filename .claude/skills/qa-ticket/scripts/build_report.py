@@ -26,6 +26,8 @@ def check(data, folder):
                 problems.append(f"{name}: screenshot {screen} not found")
         if c.get("route") == "qa" and c.get("verdict") in ("pass", "fail") and not c.get("screens"):
             problems.append(f"{name}: a QA verdict needs a screenshot")
+        if c.get("verdict") == "blocked" and not c.get("found"):
+            problems.append(f"{name}: say what blocked it, in 'found'")
         if c.get("route") == "test" and not c.get("evidence"):
             problems.append(f"{name}: say which test covers it")
         if c.get("verdict") == "fail" and not any(b.get("criterion") == c.get("id") for b in data.get("bugs", [])):
@@ -66,6 +68,7 @@ def build(data, folder):
         f"<p><b>Expected:</b> {e(b.get('expected'))}<br><b>Actual:</b> {e(b.get('actual'))}</p></section>" for b in data.get("bugs", []))
     tests = items([f"Criterion {t['criterion']} ({t['level']}): {t['should_check']}" for t in data.get("tests_needed", [])])
     person = items([f"Criterion {p['criterion']}: {p['question']}" for p in data.get("for_a_person", [])])
+    noticed = items(data.get("also_noticed", []))
     block = lambda title, body: f"<h2>{title}</h2>{body}" if body else ""
 
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -80,7 +83,7 @@ h1{{margin:0}} h2{{margin-top:40px}} h3{{margin:0;font-size:18px}} h4{{margin:12
 .shots{{display:flex;gap:14px;flex-wrap:wrap}} figure{{margin:8px 0;width:200px}} img{{width:100%;border:1px solid #ddd;border-radius:14px}} figcaption{{font-size:13px;color:#5a5a68}}
 </style><h1>{e(data['ticket'])}: {e(data['title'])}</h1><p class="meta">Commit {e(data['commit'])} · {e(data['device'])}</p>
 <p>{e(data['summary'])}</p><div class="tiles">{tiles}</div>
-{block("Bugs", bugs)}{block("Tests the developer needs to add", tests)}{block("For a person to judge", person)}
+{block("Bugs", bugs)}{block("Tests the developer needs to add", tests)}{block("For a person to judge", person)}{block("Also noticed", noticed)}
 <h2>Every criterion</h2>{cards}</html>"""
 
 

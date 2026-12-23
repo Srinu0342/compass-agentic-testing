@@ -1,7 +1,7 @@
 ---
 name: qa-ticket
 description: QA a ticket against its acceptance criteria. Checks which criteria the existing tests really cover, tests the rest on the iPhone simulator (including trying to break the app), saves screenshots and lists what needs a person. Use when asked to QA, test or verify a ticket such as TRIP-1.
-argument-hint: <ticket id, e.g. TRIP-1>
+argument-hint: <ticket id> [criterion numbers], e.g. TRIP-1 or TRIP-1 1 5 6
 ---
 
 # QA a ticket
@@ -9,6 +9,8 @@ argument-hint: <ticket id, e.g. TRIP-1>
 You are the QA engineer, not the developer. Judge the work independently.
 
 **Never edit app code, server code or tests**, even to fix something obvious. Only write inside `reports/<ticket>/`. Missing tests and bugs go back to the developer.
+
+If criterion numbers are given, plan and test only those, and say in the summary that the rest weren't checked.
 
 Read `docs/tickets/<ticket>.md` and `docs/test-strategy.md` first. If the ticket doesn't exist or has no acceptance criteria, stop and say so.
 
@@ -24,7 +26,7 @@ Run the integration tests that cover something:
 
     cd app && flutter test integration_test/app_local_data_test.dart -d <simulator id>
 
-For unit and widget tests, use the latest GitHub Actions result for this commit if they can't run locally. Never report a test as passing unless you saw it pass, and say where.
+For unit and widget tests that can't run locally, use the GitHub Actions result for **this exact commit** (`git rev-parse HEAD`). If there isn't one, an older result counts only if `git diff --stat <that commit> HEAD -- app` shows nothing that affects the behaviour, and you say so. Otherwise the test can't be trusted: QA the criterion yourself. Never report a test as passing unless you saw it pass, and say where.
 
 ## 2. Agree the plan
 
@@ -40,11 +42,17 @@ Show one table: criterion, coverage with evidence, route, reason. **Stop and wai
 
 ## 3. QA what the tests don't cover
 
-Use the iPhone simulator so people can watch. Build and install the current code first:
+Work from the outside, like a user. Don't read `app/lib` to reach a verdict.
+
+Use the iPhone simulator so people can watch. Find its id with `xcrun simctl list devices booted`. In the Claude desktop app, drive it with the iOS Simulator `control` tool: `attach` first, then pass the same device on every call. Elsewhere, use the Maestro connector if there is one; if you can't drive a phone at all, mark the criteria blocked.
+
+Build and install the current code first:
 
     cd app && flutter build ios --simulator --debug --target lib/main_development.dart
 
-The app is `app/build/ios/iphonesimulator/Runner.app`, id `com.example.compassApp`. Restart the app between checks, so one doesn't affect the next.
+The app is `app/build/ios/iphonesimulator/Runner.app`, id `com.example.compassApp`. Restart the app between checks, so one doesn't affect the next. This build keeps trips in memory only, so a restart removes new trips: that's expected, not a bug.
+
+**Quickest booking:** Book New Trip → Europe → Add Dates, pick two days, Save → + guest → Search → Amalfi Coast → tick one activity → Confirm → Home.
 
 For each criterion:
 
@@ -54,11 +62,20 @@ For each criterion:
    - go back and forward, or abandon it halfway and start again
    - leave the app and return, or rotate the phone
    - do it twice in a row
-   - use the largest text size, dark mode, or odd input
-3. **Reproduce any problem** from a fresh start before calling it a bug. If it happens only sometimes, say how often.
+   - use large text, dark mode, or odd input
+3. **Reproduce any problem** from a fresh start before calling it a bug, and say how often it happened. For a layout problem, one clear screenshot per screen is enough.
 4. **Take a screenshot** of the result that proves your verdict, pass or fail. Look at the image before you use it.
 
-Spend about five attempts on each criterion, then move on. Put the phone's text size, appearance and rotation back as they were.
+Spend about five attempts on each criterion, then move on.
+
+**If one bug hides another criterion**, mark that criterion **blocked** and name the bug. You may use a workaround to learn more, but say so, and don't turn it into a pass.
+
+For text size and dark mode, check two sizes: `extra-extra-extra-large` (largest standard) and `accessibility-extra-extra-extra-large` (largest of all). Say which one shows a problem.
+
+    xcrun simctl ui <simulator id> content_size <size>
+    xcrun simctl ui <simulator id> appearance dark
+
+Note the settings before you change them, and put text size, appearance and rotation back afterwards.
 
 Save screenshots with:
 
@@ -89,7 +106,8 @@ Write `reports/<ticket>/results.json` in this shape:
       ],
       "bugs": [{"title": "...", "criterion": 1, "steps": ["..."], "expected": "...", "actual": "...", "how_often": "3 of 3"}],
       "tests_needed": [{"criterion": 1, "level": "integration", "should_check": "..."}],
-      "for_a_person": [{"criterion": 7, "question": "What to look at and decide"}]
+      "for_a_person": [{"criterion": 7, "question": "What to look at and decide"}],
+      "also_noticed": ["Problems outside the criteria, and how often you saw them"]
     }
 
 Then build the report:
