@@ -82,12 +82,21 @@ class _QuantitySelector extends StatelessWidget {
                   : Theme.of(context).textTheme.bodyMedium,
             ),
           ),
-          InkWell(
-            key: const ValueKey(addGuestsKey),
-            onTap: () {
-              viewModel.guests++;
-            },
-            child: const Icon(Icons.add_circle_outline, color: AppColors.grey3),
+          Semantics(
+            container: true,
+            button: true,
+            identifier: addGuestsKey,
+            label: 'Add guest',
+            child: InkWell(
+              key: const ValueKey(addGuestsKey),
+              onTap: () {
+                viewModel.guests++;
+              },
+              child: const Icon(
+                Icons.add_circle_outline,
+                color: AppColors.grey3,
+              ),
+            ),
           ),
         ],
       ),

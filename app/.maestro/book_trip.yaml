@@ -1,0 +1,52 @@
+# Books a trip and checks it appears on the home screen.
+# The last check currently fails: https://github.com/flutter/samples/issues/2877
+appId: com.example.compass_app
+name: Book a trip
+---
+- runScript: dates.js
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Book New Trip"
+    timeout: 60000
+- assertVisible: ".*Alaska, North America.*"
+- takeScreenshot: 01-home-before-booking
+- tapOn: "Book New Trip"
+- tapOn: "Europe"
+- tapOn: ".*Add Dates.*"
+- scrollUntilVisible:
+    element: ".*${output.start}.*"
+- tapOn: ".*${output.start}.*"
+- scrollUntilVisible:
+    element: ".*${output.end}.*"
+- tapOn: ".*${output.end}.*"
+- tapOn: "Save"
+- tapOn:
+    id: "add-guests"
+- takeScreenshot: 02-trip-details
+- tapOn: "Search"
+- extendedWaitUntil:
+    visible: ".*AMALFI COAST.*"
+    timeout: 20000
+- takeScreenshot: 03-destinations
+- tapOn: ".*AMALFI COAST.*"
+- tapOn:
+    id: ".*-checkbox"
+    index: 0
+- assertVisible: "1 selected"
+- takeScreenshot: 04-activity-selected
+- tapOn: "Confirm"
+- extendedWaitUntil:
+    visible: ".*Amalfi Coast.*"
+    timeout: 20000
+- takeScreenshot: 05-booking-confirmed
+- tapOn:
+    id: "home-button"
+- extendedWaitUntil:
+    visible: "Book New Trip"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 06-home-after-booking
+- assertVisible:
+    text: ".*Amalfi Coast, Europe.*"
+    label: "The new trip is listed on the home screen"

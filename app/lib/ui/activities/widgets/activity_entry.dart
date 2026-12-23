@@ -57,10 +57,16 @@ class ActivityEntry extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 20),
-          CustomCheckbox(
-            key: ValueKey('${activity.ref}-checkbox'),
-            value: selected,
-            onChanged: onChanged,
+          Semantics(
+            container: true,
+            identifier: '${activity.ref}-checkbox',
+            label: 'Select ${activity.name}',
+            checked: selected,
+            child: CustomCheckbox(
+              key: ValueKey('${activity.ref}-checkbox'),
+              value: selected,
+              onChanged: onChanged,
+            ),
           ),
         ],
       ),

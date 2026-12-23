@@ -17,40 +17,46 @@ class HomeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40.0,
-      width: 40.0,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (blur)
-            ClipRect(
-              child: BackdropFilter(
-                filter: kBlurFilter,
-                child: const SizedBox(height: 40.0, width: 40.0),
+    return Semantics(
+      container: true,
+      button: true,
+      identifier: 'home-button',
+      label: 'Home',
+      child: SizedBox(
+        height: 40.0,
+        width: 40.0,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (blur)
+              ClipRect(
+                child: BackdropFilter(
+                  filter: kBlurFilter,
+                  child: const SizedBox(height: 40.0, width: 40.0),
+                ),
               ),
-            ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.grey1),
-              borderRadius: BorderRadius.circular(8.0),
-              color: Colors.transparent,
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8.0),
-              onTap: () {
-                context.go(Routes.home);
-              },
-              child: Center(
-                child: Icon(
-                  size: 24.0,
-                  Icons.home_outlined,
-                  color: Theme.of(context).colorScheme.onSurface,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.grey1),
+                borderRadius: BorderRadius.circular(8.0),
+                color: Colors.transparent,
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8.0),
+                onTap: () {
+                  context.go(Routes.home);
+                },
+                child: Center(
+                  child: Icon(
+                    size: 24.0,
+                    Icons.home_outlined,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
