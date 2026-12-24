@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:provider/provider.dart';
 
+import 'pick_dates.dart';
+
 /// This Integration Test launches the Compass-App with the local configuration.
 /// The app uses data from the assets folder to create a booking.
 void main() {
@@ -76,16 +78,12 @@ void main() {
       // Select dates
       await tester.tap(find.text('Add Dates'));
       await tester.pumpAndSettle();
-      final tomorrow = DateTime.now().add(const Duration(days: 1)).day;
-      final nextDay = DateTime.now().add(const Duration(days: 2)).day;
-      // Select first and last widget that matches today number
-      //and tomorrow number, sort of ensures a valid range
-      await tester.tap(find.text(tomorrow.toString()).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(nextDay.toString()).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
+      final today = DateTime.now();
+      await pickDates(
+        tester,
+        start: today.add(const Duration(days: 1)),
+        end: today.add(const Duration(days: 2)),
+      );
 
       // Select guests
       await tester.tap(

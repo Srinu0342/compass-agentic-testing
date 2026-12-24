@@ -18,6 +18,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'pick_dates.dart';
+
 /// This Integration Test starts the Dart server
 /// before launching the Compass-App with the remote configuration.
 /// The app connects to its endpoints to perform login and create a booking.
@@ -134,20 +136,16 @@ void main() {
       // Select dates
       await tester.tap(find.text('Add Dates'));
       await tester.pumpAndSettle();
-      final tomorrow = DateTime.now().add(const Duration(days: 1)).day;
-      final nextDay = DateTime.now().add(const Duration(days: 2)).day;
-      // Select first and last widget that matches today number
-      //and tomorrow number, sort of ensures a valid range
-      await tester.tap(find.text(tomorrow.toString()).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(nextDay.toString()).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
+      final today = DateTime.now();
+      await pickDates(
+        tester,
+        start: today.add(const Duration(days: 1)),
+        end: today.add(const Duration(days: 2)),
+      );
 
       // Select guests
       await tester.tap(
-        find.byKey(const ValueKey('add_guests')),
+        find.byKey(const ValueKey('add-guests')),
         warnIfMissed: false,
       );
 
@@ -155,7 +153,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Perform search and navigate to next screen
-      await tester.tap(find.byKey(const ValueKey('submit_button')));
+      await tester.tap(find.byKey(const ValueKey('submit-button')));
       await tester.pumpAndSettle();
 
       // Results Screen
