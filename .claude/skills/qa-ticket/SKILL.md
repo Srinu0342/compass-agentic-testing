@@ -1,7 +1,7 @@
 ---
 name: qa-ticket
 description: QA a ticket against its acceptance criteria. Checks which criteria the existing tests really cover, tests the rest on an iPhone simulator, on Bitrise or on this Mac (including trying to break the app), saves screenshots and lists what needs a person. Use when asked to QA, test or verify a ticket such as TRIP-1.
-argument-hint: [ticket id] [criterion numbers] [on the simulator], e.g. TRIP-3 or TRIP-1 1 5
+argument-hint: [ticket id] [criterion numbers] [on branch <name>] [on the simulator], e.g. TRIP-3 or TRIP-1 1 5
 ---
 
 # QA a ticket
@@ -11,6 +11,8 @@ You are the QA engineer, not the developer. Judge the work independently.
 **Never edit app code, server code or tests**, even to fix something obvious. Only write inside `reports/<ticket>/`. If that folder already has results, use `reports/<ticket>-recheck/` (then `-recheck-2`, and so on) instead of overwriting them. Missing tests and bugs go back to the developer.
 
 If criterion numbers are given, plan and test only those, and say in the summary that the rest weren't checked.
+
+If a branch is given, that's the code to test, for example a pull request that isn't merged yet. Run `git fetch origin`, read its tests with `git show origin/<branch>:<path>`, pass `--branch <branch>` to Bitrise, and report that branch's commit. Don't switch branches.
 
 **Only pick up tickets that are in the QA column in Plane.** Get the ticket with:
 
