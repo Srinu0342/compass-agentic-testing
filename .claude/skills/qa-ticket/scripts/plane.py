@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Reads tickets from a local Plane and posts QA results back to them.
+
+  plane.py setup                          save your Plane address and API key (run this yourself)
+  plane.py check                          is Plane connected?
+  plane.py read TRIP-1                    print a ticket
+  plane.py post TRIP-1 reports/TRIP-1     show what would be posted
+  plane.py post TRIP-1 reports/TRIP-1 --send   post the result and attach the screenshots
+
+The key is kept outside the repo and is only ever sent to Plane on this machine.
+"""
+import getpass, html, json, os, re, sys, urllib.error, urllib.request, uuid
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlparse
+
+CONFIG = Path(os.environ.get("PLANE_CONFIG", "~/.config/compass-demo/plane.json")).expanduser()
+VERDICTS = {"pass": "Pass", "fail": "Fail", "person": "Needs a person", "blocked": "Blocked"}
+MAX_FILE = 5 * 1024 * 1024
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+
+
+def local(url):
+    if urlparse(url).hostname not in ("127.0.0.1", "localhost", "::1"):
+        sys.exit("Stopped: Plane must be on this machine, but the address was " + (urlparse(url).hostname or url))
+    return url
+
+
+def send(request):
+    try:
+        with OPENER.open(request, timeout=30) as r:
+            body = r.read()
+            return json.loads(body) if body[:1] in (b"{", b"[") else None
+    except urllib.error.HTTPError as e:
+        hint = {401: "the API key was refused", 403: "this key isn't allowed to do that", 404: "not found",
+                429: "too many requests, wait a minute"}.get(e.code, e.read().decode(errors="replace")[:300])
+        sys.exit(f"Plane answered {e.code}: {hint}")
+    except OSError as e:
+        sys.exit(f"Can't reach Plane ({e}). Is Docker running?")
+
+
+class Plane:
+    def __init__(self, config):
+        self.base = local(config["url"])
+        self.key = config["key"]
+        self.space = f"/workspaces/{config['workspace']}"
+
+    def call(self, method, path, data=None):
+        body = None if data is None else json.dumps(data).encode()
+        return send(urllib.request.Request(self.base + "/api/v1" + path, body, method=method,
+                    headers={"X-Api-Key": self.key, "Content-Type": "application/json"}))
+
+    def ticket(self, ticket_id):
+        if not re.fullmatch(r"[A-Za-z0-9]+-\d+", ticket_id):
+            sys.exit(f"'{ticket_id}' isn't a ticket id like TRIP-1")
+        return self.call("GET", f"{self.space}/work-items/{ticket_id}/")
+
+    def item_path(self, item):
+        project = item["project"]["id"] if isinstance(item["project"], dict) else item["project"]
+        return f"{self.space}/projects/{project}/work-items/{item['id']}"
+
+    def attach(self, item, name, content):
+        path = self.item_path(item) + "/attachments/"
+        made = self.call("POST", path, {"name": name, "type": "image/png", "size": len(content)})
+        upload, mark = made["upload_data"], uuid.uuid4().hex
+        parts = b"".join(f'--{mark}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+                         for k, v in upload["fields"].items())
+        parts += (f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                  "Content-Type: image/png\r\n\r\n").encode() + content + f"\r\n--{mark}--\r\n".encode()
+        send(urllib.request.Request(local(upload["url"]), parts, method="POST",
+             headers={"Content-Type": f"multipart/form-data; boundary={mark}"}))
+        self.call("PATCH", f"{path}{made['asset_id']}/", {"is_uploaded": True})
+
+
+class ToText(HTMLParser):
+    """Turns a ticket's description into plain text, keeping list numbers."""
+    def __init__(self):
+        super().__init__()
+        self.out, self.lists = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("ol", "ul"):
+            self.lists.append(int(dict(attrs).get("start") or 1) if tag == "ol" else None)
+        elif tag == "li":
+            n = self.lists[-1] if self.lists else None
+            self.out.append("\n- " if n is None else f"\n{n}. ")
+            if n is not None:
+                self.lists[-1] += 1
+        elif re.fullmatch(r"h[1-6]", tag):
+            self.out.append("\n\n## ")
+        elif tag == "br" or (tag in ("p", "div") and not self.lists):
+            self.out.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("ol", "ul") and self.lists:
+            self.lists.pop()
+            self.out.append("\n")
+
+    def handle_data(self, data):
+        self.out.append(data)
+
+    @classmethod
+    def convert(cls, source):
+        parser = cls()
+        parser.feed(source or "")
+        return re.sub(r"\n{3,}", "\n\n", "".join(parser.out)).strip()
+
+
+def comment(data, screens):
+    e = lambda v: html.escape(str(v or ""))
+    items = lambda xs: "<ul>" + "".join(f"<li><p>{x}</p></li>" for x in xs) + "</ul>"
+    out = f"<p><strong>QA report</strong> by Claude, commit {e(data['commit'])}, {e(data['device'])}</p><p>{e(data['summary'])}</p>"
+    out += items(f"<strong>{VERDICTS[c['verdict']]}</strong>: {e(c['id'])}. {e(c['text'])}" for c in data["criteria"])
+    for title, lines in (
+        ("Bugs", [f"<strong>{e(b['title'])}</strong> ({e(b.get('how_often'))}). Expected: {e(b.get('expected'))} Actual: {e(b.get('actual'))}" for b in data.get("bugs", [])]),
+        ("Tests the developer needs to add", [f"Criterion {e(t['criterion'])} ({e(t['level'])}): {e(t['should_check'])}" for t in data.get("tests_needed", [])]),
+        ("For a person to judge", [f"Criterion {e(p['criterion'])}: {e(p['question'])}" for p in data.get("for_a_person", [])]),
+    ):
+        if lines:
+            out += f"<p><strong>{title}</strong></p>" + items(lines)
+    return out + (f"<p>{len(screens)} screenshots are attached to this ticket.</p>" if screens else "")
+
+
+def load():
+    if not CONFIG.is_file():
+        sys.exit("Plane isn't connected. Run the setup command yourself: plane.py setup")
+    return Plane(json.loads(CONFIG.read_text()))
+
+
+def setup():
+    if not sys.stdin.isatty():
+        sys.exit("Run setup yourself in a terminal, so your key stays private.")
+    page = urlparse(local(input("Paste the address of any page in your Plane workspace: ").strip()))
+    workspace = page.path.strip("/").split("/")[0]
+    if not workspace:
+        sys.exit("That address has no workspace in it. Open a project first, then copy the address.")
+    config = {"url": f"{page.scheme}://{page.netloc}", "workspace": workspace,
+              "key": getpass.getpass("Paste your API key (it stays hidden): ").strip()}
+    Plane(config).call("GET", f"/workspaces/{workspace}/projects/")
+    CONFIG.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with os.fdopen(os.open(CONFIG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump(config, f)
+    CONFIG.chmod(0o600)
+    print(f"Connected to workspace '{workspace}'.")
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--send"]
+    if args == ["setup"]:
+        setup()
+    elif args == ["check"]:
+        plane = load()
+        found = plane.call("GET", f"{plane.space}/projects/")
+        found = found.get("results", found) if isinstance(found, dict) else found
+        print("Connected. Projects: " + (", ".join(f"{p['name']} ({p['identifier']})" for p in found) or "none yet"))
+    elif len(args) == 2 and args[0] == "read":
+        item = load().ticket(args[1])
+        print(f"# {args[1].upper()}: {item['name']}\n\n{ToText.convert(item.get('description_html'))}")
+    elif len(args) == 3 and args[0] == "post":
+        folder = Path(args[2])
+        data = json.loads((folder / "results.json").read_text())
+        if data["ticket"].upper() != args[1].upper():
+            sys.exit(f"That report is for {data['ticket']}, not {args[1]}")
+        screens = list(dict.fromkeys(folder / s for c in data["criteria"] for s in c.get("screens", [])))
+        for s in screens:
+            if folder.resolve() not in s.resolve().parents or s.read_bytes()[:4] != b"\x89PNG" or s.stat().st_size > MAX_FILE:
+                sys.exit(f"{s} must be a PNG under 5 MB inside {folder}")
+        plane = load()
+        item = plane.ticket(args[1])
+        text = comment(data, screens)
+        print(f"Ticket: {args[1].upper()}: {item['name']}\n\n{ToText.convert(text)}\n\nScreenshots: " + ", ".join(s.name for s in screens))
+        if "--send" not in sys.argv:
+            print("\nNothing was sent. Add --send to post it.")
+            return
+        for s in screens:
+            plane.attach(item, s.name, s.read_bytes())
+        plane.call("POST", plane.item_path(item) + "/comments/", {"comment_html": text})
+        print(f"\nPosted, with {len(screens)} screenshots.")
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

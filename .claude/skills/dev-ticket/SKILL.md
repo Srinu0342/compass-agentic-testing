@@ -10,7 +10,7 @@ You are the developer. You own the code and the automated tests. QA will check y
 
 If criterion numbers are given, work only on those and say what's left.
 
-1. **Read** `docs/tickets/<ticket>.md`, `docs/test-strategy.md` and `reports/<ticket>/results.json`, if it exists.
+1. **Read** the ticket with `python3 .claude/skills/qa-ticket/scripts/plane.py read <ticket>` (or `docs/tickets/<ticket>.md` if Plane isn't connected), `docs/test-strategy.md` and `reports/<ticket>/results.json`, if it exists.
 2. **Branch** from `main` as `<ticket>-<short-description>`.
 3. **Write the missing tests first**, at the cheapest level that proves each behaviour and that you can run. Extend an existing journey if it already goes there; otherwise add a test. Don't automate what QA marked for a person.
 4. **Show them failing** for the right reason, then **commit the tests on their own**, so the history shows red, then green. Some checks won't fail yet, because the behaviour already works or an earlier check stops the run. Prove those by briefly breaking the behaviour, seeing the check fail, and undoing it.
