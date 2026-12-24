@@ -11,7 +11,9 @@ app:
   - FLUTTER_VERSION: 3.50.1
   - MAESTRO_VERSION: 2.14.0
 
-# No automatic triggers yet: start it by hand so free credits are not used up.
+# Only the integration tests start by themselves, on every push to a ticket branch.
+# The result shows on the pull request. Push rules can't be started from a stranger's fork.
+# Start the others by hand, so free credits are not used up.
 workflows:
   ios-end-to-end:
     title: End-to-end on iPhone simulator
@@ -39,7 +41,11 @@ workflows:
 
   ios-integration-tests:
     title: Integration tests on iPhone simulator
-    description: Runs the Flutter integration tests. Use it on pull requests.
+    description: Runs the Flutter integration tests on every push to a TRIP branch, so the result shows on its pull request.
+    status_report_name: iPhone integration tests
+    triggers:
+      push:
+      - branch: "TRIP-*"
     steps:
     - activate-ssh-key@4:
         run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
