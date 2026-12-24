@@ -3,7 +3,9 @@
 
   plane.py setup                          save your Plane address and API key (run this yourself)
   plane.py check                          is Plane connected?
-  plane.py read TRIP-1                    print a ticket
+  plane.py queue TRIP                     list the tickets waiting in the QA column
+  plane.py pick TRIP-1                    print a ticket for QA, only if it's in the QA column
+  plane.py read TRIP-1                    print a ticket, whichever column it's in
   plane.py post TRIP-1 reports/TRIP-1     show what would be posted
   plane.py post TRIP-1 reports/TRIP-1 --send   post the result and attach the screenshots
 
@@ -17,6 +19,7 @@ from urllib.parse import urlparse
 CONFIG = Path(os.environ.get("PLANE_CONFIG", "~/.config/compass-demo/plane.json")).expanduser()
 VERDICTS = {"pass": "Pass", "fail": "Fail", "person": "Needs a person", "blocked": "Blocked"}
 MAX_FILE = 5 * 1024 * 1024
+QA_COLUMN = "QA"
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -62,9 +65,39 @@ class Plane:
             sys.exit(f"'{ticket_id}' isn't a ticket id like TRIP-1")
         return self.call("GET", f"{self.space}/work-items/{ticket_id}/")
 
-    def item_path(self, item):
+    def every(self, path):
+        """All the rows of a list, however many pages it has."""
+        rows, cursor = [], ""
+        while True:
+            page = self.call("GET", f"{path}?per_page=100{cursor}")
+            if not isinstance(page, dict):
+                return rows + (page or [])
+            rows += page["results"]
+            if not page.get("next_page_results"):
+                return rows
+            cursor = f"&cursor={page['next_cursor']}"
+
+    def project_path(self, item):
         project = item["project"]["id"] if isinstance(item["project"], dict) else item["project"]
-        return f"{self.space}/projects/{project}/work-items/{item['id']}"
+        return f"{self.space}/projects/{project}"
+
+    def column(self, item):
+        state = item["state"]["id"] if isinstance(item["state"], dict) else item["state"]
+        return next((s["name"] for s in self.every(self.project_path(item) + "/states/") if s["id"] == state), "unknown")
+
+    def queue(self, identifier):
+        project = next((p for p in self.every(f"{self.space}/projects/") if p["identifier"].upper() == identifier.upper()), None)
+        if not project:
+            sys.exit(f"There's no project {identifier} in Plane.")
+        path = f"{self.space}/projects/{project['id']}"
+        waiting = {s["id"] for s in self.every(path + "/states/") if is_qa(s["name"])}
+        if not waiting:
+            sys.exit(f"The {project['name']} board has no {QA_COLUMN} column.")
+        found = [i for i in self.every(path + "/work-items/") if (i["state"]["id"] if isinstance(i["state"], dict) else i["state"]) in waiting]
+        return [f"{project['identifier']}-{i['sequence_id']}: {i['name']}" for i in sorted(found, key=lambda i: i["sequence_id"])]
+
+    def item_path(self, item):
+        return f"{self.project_path(item)}/work-items/{item['id']}"
 
     def attach(self, item, name, content):
         path = self.item_path(item) + "/attachments/"
@@ -77,6 +110,10 @@ class Plane:
         send(urllib.request.Request(local(upload["url"]), parts, method="POST",
              headers={"Content-Type": f"multipart/form-data; boundary={mark}"}))
         self.call("PATCH", f"{path}{made['asset_id']}/", {"is_uploaded": True})
+
+
+def is_qa(name):
+    return name.strip().lower() == QA_COLUMN.lower()
 
 
 class ToText(HTMLParser):
@@ -160,8 +197,13 @@ def main():
         found = plane.call("GET", f"{plane.space}/projects/")
         found = found.get("results", found) if isinstance(found, dict) else found
         print("Connected. Projects: " + (", ".join(f"{p['name']} ({p['identifier']})" for p in found) or "none yet"))
-    elif len(args) == 2 and args[0] == "read":
-        item = load().ticket(args[1])
+    elif len(args) == 2 and args[0] == "queue":
+        print("\n".join(load().queue(args[1])) or f"Nothing is waiting in {QA_COLUMN}.")
+    elif len(args) == 2 and args[0] in ("read", "pick"):
+        plane = load()
+        item = plane.ticket(args[1])
+        if args[0] == "pick" and not is_qa(column := plane.column(item)):
+            sys.exit(f"Stopped: {args[1].upper()} is in '{column}', not '{QA_COLUMN}'. Move it to {QA_COLUMN} on the board when it's ready to test.")
         print(f"# {args[1].upper()}: {item['name']}\n\n{ToText.convert(item.get('description_html'))}")
     elif len(args) == 3 and args[0] == "post":
         folder = Path(args[2])
