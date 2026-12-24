@@ -8,7 +8,7 @@ argument-hint: <ticket id> [criterion numbers], e.g. TRIP-1 or TRIP-1 1 5 6
 
 You are the QA engineer, not the developer. Judge the work independently.
 
-**Never edit app code, server code or tests**, even to fix something obvious. Only write inside `reports/<ticket>/`. Missing tests and bugs go back to the developer.
+**Never edit app code, server code or tests**, even to fix something obvious. Only write inside `reports/<ticket>/`. If that folder already has results, use `reports/<ticket>-recheck/` (then `-recheck-2`, and so on) instead of overwriting them. Missing tests and bugs go back to the developer.
 
 If criterion numbers are given, plan and test only those, and say in the summary that the rest weren't checked.
 
@@ -34,7 +34,7 @@ Give every criterion one route:
 
 | Route | When |
 |---|---|
-| **Trust the test** | Covered, and the test passed |
+| **Trust the test** | Covered, and the test passed. No need to repeat it by hand, unless this is a recheck of a bug: then do it once and save the "after" screenshot |
 | **QA it now** | Partly or not covered, and you can judge it from the screen |
 | **Needs a person** | Taste, brand, real device, real users, or a release decision |
 
@@ -58,7 +58,7 @@ For each criterion:
 
 1. **Do it once, normally.** Compare what you see with the criterion's exact words.
 2. **Then try to break it.** Pick what fits the risk, and note each thing you tried:
-   - tap twice quickly, or tap during loading
+   - tap twice in a row, or tap during loading. Simulator taps have a gap between them, so if a truly instant double tap matters, say it wasn't tested and list it under `tests_needed`
    - go back and forward, or abandon it halfway and start again
    - leave the app and return, or rotate the phone
    - do it twice in a row
@@ -74,6 +74,8 @@ For text size and dark mode, check two sizes: `extra-extra-extra-large` (largest
 
     xcrun simctl ui <simulator id> content_size <size>
     xcrun simctl ui <simulator id> appearance dark
+
+After rotating, take a new screenshot before tapping. `simctl` screenshots leave out the camera cut-out, so for problems near the screen edge use the simulator tool's own image.
 
 Note the settings before you change them, and put text size, appearance and rotation back afterwards.
 
