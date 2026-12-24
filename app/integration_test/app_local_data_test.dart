@@ -54,6 +54,57 @@ void main() {
       expect(find.text('Alaska'), findsOneWidget);
     });
 
+    testWidgets('Undo brings back a deleted trip', (tester) async {
+      await tester.pumpWidget(
+        MultiProvider(providers: providersLocal, child: const MainApp()),
+      );
+      await tester.pumpAndSettle();
+
+      // Swipe the trip away
+      await tester.drag(
+        find.text('Alaska, North America'),
+        const Offset(-1000, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Alaska, North America'), findsNothing);
+      expect(find.text('Booking deleted'), findsOneWidget);
+
+      // Change my mind
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      // The trip is back, with its dates
+      expect(find.text('Alaska, North America'), findsOneWidget);
+      expect(find.text('1 Jan - 1 Feb'), findsOneWidget);
+
+      // It still has its details
+      await tester.tap(find.text('Alaska, North America'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookingScreen), findsOneWidget);
+      expect(find.text('Alaska'), findsOneWidget);
+      expect(find.text('Glacier Trekking and Ice Climbing'), findsOneWidget);
+    });
+
+    testWidgets('A deleted trip stays deleted without Undo', (tester) async {
+      await tester.pumpWidget(
+        MultiProvider(providers: providersLocal, child: const MainApp()),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.text('Alaska, North America'),
+        const Offset(-1000, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsOneWidget);
+
+      // Let the message go away by itself
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsNothing);
+      expect(find.text('Alaska, North America'), findsNothing);
+    });
+
     testWidgets('Create booking', (tester) async {
       // Load app widget with local configuration
       await tester.pumpWidget(

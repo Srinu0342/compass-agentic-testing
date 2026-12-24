@@ -26,6 +26,7 @@ class AppLocalization {
     'errorWhileLoadingHome': 'Error while loading home',
     'errorWhileLogin': 'Error while trying to login',
     'errorWhileLogout': 'Error while trying to logout',
+    'errorWhileRestoringBooking': 'Error while restoring booking',
     'errorWhileSavingActivities': 'Error while saving activities',
     'errorWhileSavingItinerary': 'Error while saving itinerary',
     'errorWhileSharing': 'Error while sharing booking',
@@ -38,6 +39,7 @@ class AppLocalization {
     'shareTrip': 'Share Trip',
     'tryAgain': 'Try again',
     'yourChosenActivities': 'Your chosen activities',
+    'undo': 'Undo',
     'when': 'When',
   };
 
@@ -61,6 +63,8 @@ class AppLocalization {
 
   String get errorWhileLoadingDestinations =>
       _get('errorWhileLoadingDestinations');
+
+  String get errorWhileRestoringBooking => _get('errorWhileRestoringBooking');
 
   String get errorWhileSavingActivities => _get('errorWhileSavingActivities');
 
@@ -97,6 +101,8 @@ class AppLocalization {
   String get bookingDeleted => _get('bookingDeleted');
 
   String get errorWhileDeletingBooking => _get('errorWhileDeletingBooking');
+
+  String get undo => _get('undo');
 
   String nameTrips(String name) => _get('nameTrips').replaceAll('{name}', name);
 
