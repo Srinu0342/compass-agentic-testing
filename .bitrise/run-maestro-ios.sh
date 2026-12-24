@@ -12,11 +12,7 @@ if ! command -v maestro >/dev/null; then
   export PATH="$PATH:$HOME/.maestro/bin"
 fi
 
-# Prefer a Pro iPhone, so the screenshots look like a current phone.
-udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | (map(select(.name | test("^iPhone [0-9]+ Pro$"))) | last) // last | .udid // empty')
-[ -n "$udid" ] || { echo "No iPhone simulator found"; exit 1; }
-xcrun simctl boot "$udid" || true
-xcrun simctl bootstatus "$udid"
+udid=$(bash "$root/.bitrise/boot-iphone.sh")
 xcrun simctl install "$udid" "$root/app/build/ios/iphonesimulator/Runner.app"
 
 work=$(mktemp -d) && cd "$work"

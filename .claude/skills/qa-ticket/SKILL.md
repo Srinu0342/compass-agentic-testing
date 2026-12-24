@@ -1,7 +1,7 @@
 ---
 name: qa-ticket
-description: QA a ticket against its acceptance criteria. Checks which criteria the existing tests really cover, tests the rest on the iPhone simulator (including trying to break the app), saves screenshots and lists what needs a person. Use when asked to QA, test or verify a ticket such as TRIP-1.
-argument-hint: <ticket id> [criterion numbers], e.g. TRIP-1 or TRIP-1 1 5 6
+description: QA a ticket against its acceptance criteria. Checks which criteria the existing tests really cover, tests the rest on an iPhone simulator, on Bitrise or on this Mac (including trying to break the app), saves screenshots and lists what needs a person. Use when asked to QA, test or verify a ticket such as TRIP-1.
+argument-hint: <ticket id> [criterion numbers] [on the simulator], e.g. TRIP-3 or TRIP-1 1 5
 ---
 
 # QA a ticket
@@ -24,7 +24,10 @@ For each criterion, look in `app/test/`, `app/integration_test/` and `app/.maest
 
 Run the integration tests that cover something:
 
+    python3 .claude/skills/qa-ticket/scripts/bitrise.py tests --branch <branch>
     cd app && flutter test integration_test/app_local_data_test.dart -d <simulator id>
+
+Use the first if Bitrise is connected, unless there's already a passing build of the same code, such as the pull request's; use the second on this Mac.
 
 For unit and widget tests that can't run locally, use the GitHub Actions result for **this exact commit** (`git rev-parse HEAD`). If there isn't one, an older result counts only if `git diff --stat <that commit> HEAD -- app` shows nothing that affects the behaviour, and you say so. Otherwise the test can't be trusted: QA the criterion yourself. Never report a test as passing unless you saw it pass, and say where.
 
@@ -44,21 +47,20 @@ Show one table: criterion, coverage with evidence, route, reason. **Stop and wai
 
 Work from the outside, like a user. Don't read `app/lib` to reach a verdict.
 
-Use the iPhone simulator so people can watch. Find its id with `xcrun simctl list devices booted`. In the Claude desktop app, drive it with the iOS Simulator `control` tool: `attach` first, then pass the same device on every call. Elsewhere, use the Maestro connector if there is one; if you can't drive a phone at all, mark the criteria blocked.
+**Choose the phone.** Use Bitrise if `python3 .claude/skills/qa-ticket/scripts/bitrise.py check` says it's connected, unless the person asks for the local simulator. Then read the matching guide and follow it:
 
-Build and install the current code first:
+- **Bitrise:** [bitrise.md](bitrise.md). An iPhone simulator in the cloud, on the exact code that was merged. You send flows, then judge the screenshots and videos.
+- **Local simulator:** [simulator.md](simulator.md). You drive the phone directly while people watch.
 
-    cd app && flutter build ios --simulator --debug --target lib/main_development.dart
+If neither works, mark the criteria blocked.
 
-The app is `app/build/ios/iphonesimulator/Runner.app`, id `com.example.compassApp`. Restart the app between checks, so one doesn't affect the next. This build keeps trips in memory only, so a restart removes new trips: that's expected, not a bug.
-
-**Quickest booking:** Book New Trip → Europe → Add Dates, pick two days, Save → + guest → Search → Amalfi Coast → tick one activity → Confirm → Home.
+This app keeps trips in memory only, so a restart removes new trips: that's expected, not a bug.
 
 For each criterion:
 
 1. **Do it once, normally.** Compare what you see with the criterion's exact words.
 2. **Then try to break it.** Pick what fits the risk, and note each thing you tried:
-   - tap twice in a row, or tap during loading. Simulator taps have a gap between them, so if a truly instant double tap matters, say it wasn't tested and list it under `tests_needed`
+   - tap twice in a row, or tap during loading
    - go back and forward, or abandon it halfway and start again
    - leave the app and return, or rotate the phone
    - do it twice in a row
@@ -66,22 +68,9 @@ For each criterion:
 3. **Reproduce any problem** from a fresh start before calling it a bug, and say how often it happened. For a layout problem, one clear screenshot per screen is enough.
 4. **Take a screenshot** of the result that proves your verdict, pass or fail. Look at the image before you use it.
 
-Spend about five attempts on each criterion, then move on.
+Spend about five attempts on each criterion, then move on. Try combinations too: more than one item in a list, and something just created as well as something that was already there.
 
 **If one bug hides another criterion**, mark that criterion **blocked** and name the bug. You may use a workaround to learn more, but say so, and don't turn it into a pass.
-
-For text size and dark mode, check two sizes: `extra-extra-extra-large` (largest standard) and `accessibility-extra-extra-extra-large` (largest of all). Say which one shows a problem.
-
-    xcrun simctl ui <simulator id> content_size <size>
-    xcrun simctl ui <simulator id> appearance dark
-
-After rotating, take a new screenshot before tapping. `simctl` screenshots leave out the camera cut-out, so for problems near the screen edge use the simulator tool's own image.
-
-Note the settings before you change them, and put text size, appearance and rotation back afterwards.
-
-Save screenshots with:
-
-    xcrun simctl io <simulator id> screenshot reports/<ticket>/screens/ac<number>-<what-it-shows>.png
 
 ## 4. Report
 

@@ -36,3 +36,43 @@ workflows:
         inputs:
         - content: bash .bitrise/run-maestro-ios.sh
     - deploy-to-bitrise-io@3: {}
+
+  ios-integration-tests:
+    title: Integration tests on iPhone simulator
+    description: Runs the Flutter integration tests. Use it on pull requests.
+    steps:
+    - activate-ssh-key@4:
+        run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+    - git-clone@8: {}
+    - flutter-installer@1:
+        inputs:
+        - version: $FLUTTER_VERSION
+    - script@1:
+        title: Run the integration tests
+        inputs:
+        - content: bash .bitrise/run-integration-tests.sh
+    - deploy-to-bitrise-io@3: {}
+
+  qa-explore:
+    title: QA agent explores the app
+    description: Runs the flows sent by the QA agent and saves screenshots and videos.
+    steps:
+    - activate-ssh-key@4:
+        run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+    - git-clone@8: {}
+    - flutter-installer@1:
+        inputs:
+        - version: $FLUTTER_VERSION
+    - script@1:
+        title: Build the app for the simulator
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            cd app
+            flutter build ios --simulator --debug --target lib/main_development.dart
+    - script@1:
+        title: Explore the app
+        inputs:
+        - content: bash .bitrise/run-qa-flows.sh
+    - deploy-to-bitrise-io@3: {}
