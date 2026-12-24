@@ -20,7 +20,8 @@ MAX_MINUTES = 25
 
 
 def request(url, token=None, data=None):
-    headers = {"Content-Type": "application/json"}
+    # Download links are signed, so they refuse a request with extra headers.
+    headers = {} if data is None else {"Content-Type": "application/json"}
     if token:
         if not url.startswith(API + "/"):
             sys.exit("Stopped: the token may only be sent to Bitrise.")

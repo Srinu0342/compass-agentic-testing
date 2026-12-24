@@ -11,7 +11,7 @@
 
 The key is kept outside the repo and is only ever sent to Plane on this machine.
 """
-import getpass, html, json, os, re, sys, urllib.error, urllib.request, uuid
+import getpass, html, json, os, re, struct, sys, urllib.error, urllib.request, uuid
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlparse
@@ -110,6 +110,7 @@ class Plane:
         send(urllib.request.Request(local(upload["url"]), parts, method="POST",
              headers={"Content-Type": f"multipart/form-data; boundary={mark}"}))
         self.call("PATCH", f"{path}{made['asset_id']}/", {"is_uploaded": True})
+        return made["asset_id"]
 
 
 def is_qa(name):
@@ -150,19 +151,51 @@ class ToText(HTMLParser):
         return re.sub(r"\n{3,}", "\n\n", "".join(parser.out)).strip()
 
 
-def comment(data, screens):
-    e = lambda v: html.escape(str(v or ""))
-    items = lambda xs: "<ul>" + "".join(f"<li><p>{x}</p></li>" for x in xs) + "</ul>"
-    out = f"<p><strong>QA report</strong> by Claude, commit {e(data['commit'])}, {e(data['device'])}</p><p>{e(data['summary'])}</p>"
-    out += items(f"<strong>{VERDICTS[c['verdict']]}</strong>: {e(c['id'])}. {e(c['text'])}" for c in data["criteria"])
+def text(value):
+    """Safe text, with web addresses you can click."""
+    return re.sub(r"https?://[^\s<>()]*[^\s<>().,;:]", lambda m: f'<a href="{m[0]}" target="_blank">{m[0]}</a>', html.escape(str(value or "")))
+
+
+def caption(shot):
+    """ac3-order-after-undo.png becomes 'Criterion 3: order after undo'."""
+    found = re.match(r"ac(\d+)-(.+)", shot.stem)
+    return f"Criterion {found[1]}: {found[2].replace('-', ' ')}" if found else shot.stem.replace("-", " ")
+
+
+def picture(shot, asset):
+    width, height = struct.unpack(">II", shot.read_bytes()[16:24])
+    shown = 170  # three fit across a comment
+    return (f'<image-component src="{asset}" id="{uuid.uuid4()}" width="{shown}px" height="{round(shown * height / width)}px" '
+            f'aspectRatio="{width / height:.4f}" alignment="left" status="uploaded"></image-component>')
+
+
+def table(rows, widths, head=None):
+    row = lambda cells, tag: "<tr>" + "".join(f'<{tag} colwidth="{w}">{c}</{tag}>' for c, w in zip(cells, widths)) + "</tr>"
+    return "<table><tbody>" + (row(head, "th") if head else "") + "".join(row(r, "td") for r in rows) + "</tbody></table>"
+
+
+def comment(data, assets):
+    """The report as one comment. assets maps each screenshot to its id in Plane."""
+    e, p = text, lambda x: f"<p>{x}</p>"
+    out = p(f"<strong>QA report</strong> by Claude, commit {e(data['commit'])}, {e(data['device'])}") + p(e(data["summary"]))
+    out += table([(p(f"<strong>{VERDICTS[c['verdict']]}</strong>"), p(f"{e(c['id'])}. {e(c['text'])}"), p(e(c.get("found")))) for c in data["criteria"]],
+                 (95, 195, 305), [p("Result"), p("Criterion"), p("What happened")])
+    for n, b in enumerate(data.get("bugs", []), 1):
+        out += p(f"<strong>Bug {n}: {e(b['title'])}</strong> ({e(b.get('how_often'))})")
+        out += "<ol>" + "".join(f"<li>{p(e(x))}</li>" for x in b.get("steps", [])) + "</ol>"
+        out += p(f"<strong>Expected:</strong> {e(b.get('expected'))}") + p(f"<strong>Actual:</strong> {e(b.get('actual'))}")
     for title, lines in (
-        ("Bugs", [f"<strong>{e(b['title'])}</strong> ({e(b.get('how_often'))}). Expected: {e(b.get('expected'))} Actual: {e(b.get('actual'))}" for b in data.get("bugs", [])]),
         ("Tests the developer needs to add", [f"Criterion {e(t['criterion'])} ({e(t['level'])}): {e(t['should_check'])}" for t in data.get("tests_needed", [])]),
-        ("For a person to judge", [f"Criterion {e(p['criterion'])}: {e(p['question'])}" for p in data.get("for_a_person", [])]),
+        ("For a person to judge", [f"Criterion {e(q['criterion'])}: {e(q['question'])}" for q in data.get("for_a_person", [])]),
+        ("Also noticed", [e(x) for x in data.get("also_noticed", [])]),
     ):
         if lines:
-            out += f"<p><strong>{title}</strong></p>" + items(lines)
-    return out + (f"<p>{len(screens)} screenshots are attached to this ticket.</p>" if screens else "")
+            out += p(f"<strong>{title}</strong>") + "<ul>" + "".join(f"<li>{p(x)}</li>" for x in lines) + "</ul>"
+    if assets:
+        cells = [p(e(caption(s))) + picture(s, a) for s, a in assets.items()]
+        out += p("<strong>Screenshots</strong>")
+        out += table([cells[i:i + 3] + [p("")] * (3 - len(cells[i:i + 3])) for i in range(0, len(cells), 3)], (198, 198, 198))
+    return out
 
 
 def load():
@@ -216,14 +249,12 @@ def main():
                 sys.exit(f"{s} must be a PNG under 5 MB inside {folder}")
         plane = load()
         item = plane.ticket(args[1])
-        text = comment(data, screens)
-        print(f"Ticket: {args[1].upper()}: {item['name']}\n\n{ToText.convert(text)}\n\nScreenshots: " + ", ".join(s.name for s in screens))
+        print(f"Ticket: {args[1].upper()}: {item['name']}\n\n{ToText.convert(comment(data, {}))}\n\nScreenshots: " + ", ".join(s.name for s in screens))
         if "--send" not in sys.argv:
             print("\nNothing was sent. Add --send to post it.")
             return
-        for s in screens:
-            plane.attach(item, s.name, s.read_bytes())
-        plane.call("POST", plane.item_path(item) + "/comments/", {"comment_html": text})
+        assets = {s: plane.attach(item, s.name, s.read_bytes()) for s in screens}
+        plane.call("POST", plane.item_path(item) + "/comments/", {"comment_html": comment(data, assets)})
         print(f"\nPosted, with {len(screens)} screenshots.")
     else:
         sys.exit(__doc__)

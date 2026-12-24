@@ -20,12 +20,13 @@ Put them in `reports/<ticket>/flows/`, one per scenario, named `ac<number>-<what
 - Text matches the whole label, so wrap it in `.*`. Known ids: `add-guests`, `home-button`, and `<activity>-checkbox` for activities. Look in `app/.maestro/book_trip.yaml` for steps that work.
 - **Take a screenshot before and after every step that matters.** You judge from pictures, so don't rely on a flow passing.
 - Mark your own checks `optional: true`, so the flow carries on and you see the rest.
+- **Swipe across the whole row, by position.** Swiping from an element starts at the middle of its text, which is too short to count. The first trip on the home screen is about 33% down an iPhone 16 Pro; each further trip is about 11% lower. Check the "after" screenshot to see that the swipe did something.
 
 Ways to be an impatient user:
 
 | Try | Step |
 |---|---|
-| Swipe a row away | `- swipe: {from: {text: ".*Alaska.*"}, direction: LEFT}` |
+| Swipe a row away | `- swipe: {start: "90%, 33%", end: "10%, 33%", duration: 300}` |
 | Tap very fast | `- tapOn: {text: "Confirm", repeat: 2, delay: 40}` |
 | Leave and come back | `- pressKey: Home`, then `- launchApp: {stopApp: false}` |
 | Turn the phone | `- setOrientation: LANDSCAPE_LEFT`, then `PORTRAIT` |
