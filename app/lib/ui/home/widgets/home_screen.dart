@@ -135,12 +135,33 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _undoDelete() async {
+    await widget.viewModel.undoDelete.execute();
+    if (!mounted || !widget.viewModel.undoDelete.error) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalization.of(context).errorWhileRestoringBooking),
+      ),
+    );
+  }
+
   void _onResult() {
     if (widget.viewModel.deleteBooking.completed) {
       widget.viewModel.deleteBooking.clearResult();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalization.of(context).bookingDeleted)),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(AppLocalization.of(context).bookingDeleted),
+            // Long enough to read the message and react.
+            duration: const Duration(seconds: 8),
+            persist: false,
+            action: SnackBarAction(
+              label: AppLocalization.of(context).undo,
+              onPressed: _undoDelete,
+            ),
+          ),
+        );
     }
 
     if (widget.viewModel.deleteBooking.error) {

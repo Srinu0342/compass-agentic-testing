@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 
 import '../../../data/repositories/booking/booking_repository.dart';
 import '../../../data/repositories/user/user_repository.dart';
+import '../../../domain/models/booking/booking.dart';
 import '../../../domain/models/booking/booking_summary.dart';
 import '../../../domain/models/user/user.dart';
 import '../../../utils/command.dart';
@@ -22,6 +23,7 @@ class HomeViewModel extends ChangeNotifier {
        _userRepository = userRepository {
     load = Command0(_load)..execute();
     deleteBooking = Command1(_deleteBooking);
+    undoDelete = Command0(_undoDelete);
   }
 
   final BookingRepository _bookingRepository;
@@ -29,9 +31,13 @@ class HomeViewModel extends ChangeNotifier {
   final _log = Logger('HomeViewModel');
   List<BookingSummary> _bookings = [];
   User? _user;
+  Booking? _lastDeleted;
 
   late Command0 load;
   late Command1<void, int> deleteBooking;
+
+  /// Brings back the last deleted booking.
+  late Command0<void> undoDelete;
 
   List<BookingSummary> get bookings => _bookings;
 
@@ -65,6 +71,16 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   Future<Result<void>> _deleteBooking(int id) async {
+    // Keep the full booking, so that it can be restored.
+    final resultBooking = await _bookingRepository.getBooking(id);
+    switch (resultBooking) {
+      case Ok<Booking>():
+        _lastDeleted = resultBooking.value;
+      case Error<Booking>():
+        _log.warning('Failed to load booking $id', resultBooking.error);
+        return resultBooking;
+    }
+
     final resultDelete = await _bookingRepository.delete(id);
     switch (resultDelete) {
       case Ok<void>():
@@ -74,7 +90,27 @@ class HomeViewModel extends ChangeNotifier {
         return resultDelete;
     }
 
-    // After deleting the booking, reload the bookings list.
+    return _reloadBookings();
+  }
+
+  Future<Result<void>> _undoDelete() async {
+    final booking = _lastDeleted;
+    if (booking == null) return const Result.ok(null);
+
+    final resultCreate = await _bookingRepository.createBooking(booking);
+    switch (resultCreate) {
+      case Ok<void>():
+        _log.fine('Restored booking ${booking.id}');
+        _lastDeleted = null;
+      case Error<void>():
+        _log.warning('Failed to restore booking', resultCreate.error);
+        return resultCreate;
+    }
+
+    return _reloadBookings();
+  }
+
+  Future<Result<void>> _reloadBookings() async {
     final resultLoadBookings = await _bookingRepository.getBookingsList();
     switch (resultLoadBookings) {
       case Ok<List<BookingSummary>>():
